@@ -1,0 +1,133 @@
+# Open Utility
+
+A utility plugin, in VST3 and CLAP formats (plus Audio Unit on macOS), written in Rust with
+[nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui. It's the small box that goes on
+every track: gain, pan, width, phase, mono and channel tools, with every control gliding so
+nothing clicks.
+
+<img src="docs/screenshots/plugin.png" alt="The utility's gain, pan, width and bass mono knobs, its switches, and the output meter" width="720">
+
+- **Gain** from -36 dB to +36 dB in 0.1 dB steps, and `-inf` at the bottom of the knob.
+- **Pan** with a choice of **pan law**: the level at the centre is 0 dB (a balance, the
+  default), -3 dB (constant power), -4.5 dB or -6 dB (linear).
+- **Width** of the side from 0% (mono) to 200%.
+- **Mono**, and **Bass Mono**, which makes only the lows mono below a frequency from 20 to
+  500 Hz.
+- **Invert the phase** of the left or the right channel, and **swap L/R**.
+- **Channel mode:** stereo, the left or the right channel alone, the mid or the side, on both
+  outputs.
+- **DC filter** (a 5 Hz high pass) and **mute**.
+- A peak meter for the output, with the highest level so far.
+- Every knob and switch glides over a few milliseconds, so automating any of them doesn't click.
+- Takes a stereo or a mono input, with a stereo output. At its defaults it passes the signal
+  through bit for bit.
+- Drag the corner to resize the window. Drag a knob up or down to turn it, hold Shift for fine
+  steps, and double-click to reset it.
+
+## How it works
+
+`src/utility.rs` runs on the audio thread. `Utility` runs four stages in a fixed order: the DC
+filter, a 2×2 channel matrix that holds the phase, swap and channel mode, the width stage on mid
+and side with the bass mono high pass, and the output gains for gain, pan and mute (ADR 0003).
+Each stage is a set of coefficients that glide to their targets (ADR 0004), so switches crossfade
+instead of jumping. `PeakMeter` keeps the output's peaks. `src/lib.rs` holds the parameters and
+hands them to the utility every 16 samples. `src/editor.rs` draws the knobs, the switches and the
+meter. Measuring only happens while the plugin window is open, and nothing is allocated on the
+audio thread.
+
+Decisions behind the design, and the alternatives that were turned down, are recorded in
+[`docs/adr/`](docs/adr). Check there before changing how something works. An ADR marked
+`proposed` isn't built on `main` yet.
+
+## Building
+
+```sh
+cargo xtask bundle open_utility --release
+```
+
+This writes `target/bundled/OpenUtility.vst3` and `OpenUtility.clap`. On Windows, copy them to
+`C:\Program Files\Common Files\VST3` and `C:\Program Files\Common Files\CLAP`, or use the
+installer below.
+
+Every push to `main` and every pull request is built for Windows, Linux and macOS (universal:
+Apple Silicon and Intel) by `.github/workflows/build.yml`. The bundles are attached to each run
+as artifacts. A pull request that only changes the website or documentation (`site/`, `docs/`,
+`.claude/`, `.github/workflows/pages.yml` or any `.md` file) skips the build steps, so its
+required checks pass at once.
+
+The macOS build also has `OpenUtility.component`, an Audio Unit for Logic, GarageBand and other
+hosts that only load Audio Units. It's the CLAP wrapped with
+[clap-wrapper](https://github.com/free-audio/clap-wrapper), with the CLAP inside it, so it works
+on its own. To build it on a Mac, run `./au/build.sh` after
+`cargo xtask bundle-universal open_utility --release`. CI checks it with Apple's `auval`.
+
+The macOS builds aren't signed, so macOS blocks them at first. After copying them to
+`~/Library/Audio/Plug-Ins/VST3`, `~/Library/Audio/Plug-Ins/CLAP` and
+`~/Library/Audio/Plug-Ins/Components`, clear the quarantine flag with
+`xattr -dr com.apple.quarantine` on each bundle.
+
+There's also a standalone app:
+
+```sh
+cargo run --release --bin utility-standalone -- --input-device ""
+```
+
+An empty `--input-device` lists the available inputs. Pass one of the names to process it. If
+WASAPI complains about the buffer size, pass `--sample-rate` and `--period-size` to match the
+interface, such as `--sample-rate 44100 --period-size 1024`.
+
+### Installing on Windows with the wizard
+
+Download `open-utility-<version>-windows-setup.exe` from the
+[latest release](https://github.com/hamelatoire-plugins/open-utility/releases/latest) and run it.
+It asks for administrator rights, then has a checkbox for each format: VST3 goes to
+`C:\Program Files\Common Files\VST3` and CLAP to `C:\Program Files\Common Files\CLAP`. Run it
+again to update. The installer isn't signed, so SmartScreen may warn about it. Choose
+"More info", then "Run anyway".
+
+To build the installer yourself, install [Inno Setup](https://jrsoftware.org/isinfo.php) 6,
+bundle the plugin, then run `installer/windows/build.ps1`:
+
+```powershell
+cargo xtask bundle open_utility --release
+./installer/windows/build.ps1
+```
+
+It writes the installer to `target/installer/`.
+
+## Tests
+
+```sh
+cargo test --lib
+```
+
+The tests feed synthetic signals to the utility and check the gain in dB and its `-inf` bottom,
+every pan law's level at the centre and at the hard pans (with constant power and constant sum),
+phase inversion per channel, the swap carrying each channel's polarity, mono and every channel
+mode, the width keeping the mid, bass mono removing only the low side, the DC filter and the
+mute. They also check that the defaults pass the signal through unchanged, that no setting makes
+the output jump from one sample to the next, and that every glide lands exactly on its target.
+
+## Releases
+
+To publish a [release](https://github.com/hamelatoire-plugins/open-utility/releases), add a label
+to the pull request before merging it:
+
+| Label           | Example         |
+| --------------- | --------------- |
+| `release:patch` | 0.1.4 → 0.1.5   |
+| `release:minor` | 0.1.4 → 0.2.0   |
+| `release:major` | 0.1.4 → 1.0.0   |
+
+A merge without one of these labels publishes nothing. The release has the VST3 and CLAP
+bundles for Windows, Linux and macOS attached, the Audio Unit in the macOS zip, and the Windows
+installer. To publish a specific version, push a tag such as `v0.2.0`. See
+[ADR 0010](docs/adr/0010-release-label-on-the-pull-request.md).
+
+After a release, run `/update-website` in Claude Code. The skill in
+`.claude/skills/update-website/` compares the site in `site/` with what the release contains,
+then opens a pull request for whatever is out of date.
+
+## Licence
+
+GPL-3.0-or-later; see `COPYING`.
