@@ -4,6 +4,7 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
 mod editor;
+pub mod presets;
 pub mod utility;
 
 use utility::{
@@ -319,6 +320,7 @@ nice_export_vst3!(UtilityPlugin);
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::presets::{current, Preset, PRESETS};
 
     #[test]
     fn gain_text_round_trips() {
@@ -339,5 +341,90 @@ mod tests {
         assert_eq!(string_to_pan("C"), Some(0.0));
         assert_eq!(string_to_pan("50L"), Some(-0.5));
         assert_eq!(string_to_pan("25 r"), Some(0.25));
+    }
+
+    /// Sets a parameter the way a host does.
+    fn set_plain<P: Param>(param: &P, value: P::Plain) {
+        // SAFETY: the parameter outlives the call, and nothing else reads it meanwhile.
+        unsafe { param.as_ptr()._internal_set_normalized_value(param.preview_normalized(value)) };
+    }
+
+    fn load(params: &UtilityParams, preset: &Preset) {
+        for (id, ptr, _) in params.param_map() {
+            unsafe {
+                if let Some(t) = preset.target(&id, ptr) {
+                    ptr._internal_set_normalized_value(t);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn presets_name_real_parameters_in_range() {
+        let params = UtilityParams::default();
+        let map = params.param_map();
+        let names: Vec<_> = PRESETS.iter().map(|p| p.name).collect();
+        assert_eq!(
+            names,
+            [
+                "Init", "Mono Check", "Mid Only", "Side Only", "Left Only", "Right Only", "Swap L/R",
+                "Polarity Flip", "Bass Mono 120 Hz", "Headroom -6 dB", "Wide 150%", "Narrow 50%",
+            ]
+        );
+        for preset in &PRESETS {
+            for &(id, plain) in preset.values {
+                let (_, ptr, _) = map
+                    .iter()
+                    .find(|(i, _, _)| i == id)
+                    .unwrap_or_else(|| panic!("{}: no parameter {id}", preset.name));
+                let back = unsafe { ptr.preview_plain(ptr.preview_normalized(plain)) };
+                assert!(
+                    (back - plain).abs() <= plain.abs() * 1e-3 + 1e-3,
+                    "{}: {id} = {plain} comes back as {back}",
+                    preset.name
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn an_applied_preset_is_recognised_until_a_knob_moves() {
+        let params = UtilityParams::default();
+        // The defaults are Init.
+        assert_eq!(current(&params).map(|p| p.name), Some("Init"));
+        for preset in &PRESETS {
+            load(&params, preset);
+            assert_eq!(current(&params).map(|p| p.name), Some(preset.name));
+        }
+        // A preset that doesn't name the kept controls leaves them where they are.
+        load(&params, &PRESETS[0]);
+        set_plain(&params.gain, -3.0);
+        set_plain(&params.pan, 0.5);
+        load(&params, &PRESETS[1]);
+        assert_eq!(params.gain.value(), -3.0);
+        assert_eq!(params.pan.value(), 0.5);
+        assert_eq!(current(&params).map(|p| p.name), Some("Mono Check"));
+        set_plain(&params.width, 0.7);
+        assert!(current(&params).is_none());
+    }
+
+    #[test]
+    fn every_preset_processes_cleanly() {
+        for preset in &PRESETS {
+            let params = UtilityParams::default();
+            load(&params, preset);
+            let settings = params.settings(params.bass_mono_freq.value());
+            let mut utility = Utility::new(48_000.0, &settings);
+            let mut loud = false;
+            for i in 0..48_000 {
+                let t = i as f32 / 48_000.0;
+                let l = (t * 220.0 * std::f32::consts::TAU).sin() * 0.5;
+                let r = (t * 330.0 * std::f32::consts::TAU).sin() * 0.5;
+                let (out_l, out_r) = utility.process(l, r);
+                assert!(out_l.is_finite() && out_r.is_finite(), "{}", preset.name);
+                loud |= out_l.abs() > 0.1 || out_r.abs() > 0.1;
+            }
+            assert!(loud, "{} is silent", preset.name);
+        }
     }
 }
