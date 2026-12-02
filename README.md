@@ -21,6 +21,10 @@ nothing clicks.
   Polarity Flip, Bass Mono 120 Hz, Headroom -6 dB, Wide 150% and Narrow 50%. They leave the
   gain, pan and mute where they are unless they set them (Init resets everything to unity). The
   menu shows a preset's name until a knob moves.
+- **User presets**: save the current settings under a name, load them from the same menu and
+  delete them. Each is a JSON file in `Documents\Hamelatoire\Open Utility\Presets` (on macOS,
+  `~/Library/Audio/Presets/Hamelatoire/Open Utility/Presets`), and the menu's Folder button opens
+  it (ADR 0015).
 - A peak meter for the output, with the highest level so far.
 - Every knob and switch glides over a few milliseconds, so automating any of them doesn't click.
 - Takes a stereo or a mono input, with a stereo output. At its defaults it passes the signal
@@ -35,7 +39,8 @@ filter, a 2×2 channel matrix that holds the phase, swap and channel mode, the w
 and side with the bass mono high pass, and the output gains for gain, pan and mute (ADR 0003).
 Each stage is a set of coefficients that glide to their targets (ADR 0004), so switches crossfade
 instead of jumping. `PeakMeter` keeps the output's peaks. `src/lib.rs` holds the parameters and
-hands them to the utility every 16 samples. `src/presets.rs` holds the factory presets (ADR 0013).
+hands them to the utility every 16 samples. `src/presets.rs` holds the factory presets (ADR 0013),
+and `src/user_presets.rs` saves, loads and deletes the user presets as JSON files (ADR 0015).
 `src/editor.rs` draws the knobs, the switches and the
 meter. Measuring only happens while the plugin window is open, and nothing is allocated on the
 audio thread.
@@ -143,7 +148,8 @@ mode, the width keeping the mid, bass mono removing only the low side, the DC fi
 mute. They also check that the defaults pass the signal through unchanged, that no setting makes
 the output jump from one sample to the next, and that every glide lands exactly on its target.
 The presets are checked to name real parameters in range, to be recognised once applied while
-keeping the gain and pan they don't set, and to pass a signal through cleanly.
+keeping the gain and pan they don't set, and to pass a signal through cleanly. The user preset
+files are tested for round trips, for skipping bad or foreign files, and for safe file names.
 
 ## Releases
 

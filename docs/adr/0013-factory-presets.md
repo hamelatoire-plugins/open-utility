@@ -8,7 +8,7 @@ The editor has a preset menu with twelve factory presets for the jobs a utility 
 
 The exception is the track's own level and position: gain, pan, pan law and mute. A preset leaves them where they are unless it names them, so checking a mix in mono or soloing the side doesn't undo the trim and pan the track already had. Init and Headroom -6 dB name the gain, and Init names all four, so Init is a full reset to unity.
 
-Applying a preset sets each parameter through the host like a knob move, so it's undoable and recorded by automation, and it glides like any other change (ADR 0004). There's no preset parameter and nothing extra saved with the session: the menu shows a preset's name for as long as every parameter matches it, and "Custom" once something moves. At the defaults the menu shows Init.
+Applying a preset sets each parameter through the host like a knob move, so it's undoable and recorded by automation, and it glides like any other change (ADR 0004). The only thing saved with the session for presets is the name of the selected user preset (ADR 0015), not a factory preset: the menu shows a factory preset's name for as long as every parameter matches it, and "Custom" once something moves. At the defaults the menu shows Init.
 
 ## Considered Options
 
