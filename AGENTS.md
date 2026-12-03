@@ -19,6 +19,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - **The stage order is fixed:** DC filter, channel matrix, width, output gains (ADR 0003). Changing it changes how saved sessions sound.
 - **Real-time safe `process`:** the chain and the meter run on the audio thread (ADR 0008). Nothing allocates after `activate`, and nothing locks. `assert_process_allocs` fails debug builds that allocate in `process`, so test with a debug build after touching that path.
 - **Saved identities are permanent:** hosts save the parameter `#[id]`s, the `PanLaw` and `ChannelMode` variant `#[id]`s, `CLAP_ID`, `VST3_CLASS_ID`, the AU's manufacturer and subtype codes in `au/CMakeLists.txt` (ADR 0012), the installer's `AppId` (ADR 0011) and the macOS package identifiers (ADR 0014). Renaming one breaks every saved session or install, so add new ones beside the old ones. The gain parameter's range, -37 to +36 dB with `-inf` below -36 (ADR 0007), is saved too.
+- **User presets are files:** each one is `<name>.json` in the per-user Documents folder, read and written on the GUI thread only (ADR 0015). `src/user_presets.rs` is copied unchanged from open-lofi (its ADR 0016), so fix it there and copy it here. Its `plugin` field is the CLAP ID, so renaming `CLAP_ID` or `Plugin::NAME` orphans or moves every user preset. The `user-preset` persisted field is saved in sessions the same way.
 - **GPL-3.0-or-later:** the project's licence (ADR 0002). A new dependency needs a GPL-compatible licence.
 
 ## Pull requests

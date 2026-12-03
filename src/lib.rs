@@ -1,10 +1,11 @@
 use nice_plug::prelude::*;
 use nice_plug_egui::EguiEditorState;
 use std::sync::atomic::Ordering;
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 
 mod editor;
 pub mod presets;
+pub mod user_presets;
 pub mod utility;
 
 use utility::{
@@ -65,6 +66,10 @@ pub struct UtilityParams {
     pub dc_filter: BoolParam,
     #[id = "mute"]
     pub mute: BoolParam,
+    /// The user preset last loaded or saved, so the menu still shows it after the editor or
+    /// the project is reopened (ADR 0016).
+    #[persist = "user-preset"]
+    pub user_preset: Arc<RwLock<String>>,
 }
 
 fn gain_to_string(db: f32) -> String {
@@ -151,6 +156,7 @@ impl Default for UtilityParams {
             channel_mode: EnumParam::new("Channel Mode", ChannelMode::Stereo),
             dc_filter: BoolParam::new("DC Filter", false),
             mute: BoolParam::new("Mute", false),
+            user_preset: Arc::new(RwLock::new(String::new())),
         }
     }
 }
