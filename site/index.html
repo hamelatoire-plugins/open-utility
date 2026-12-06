@@ -158,6 +158,21 @@
             <h3>Linux <small>x86-64</small></h3>
             <ul class="files">
               <li>
+                <a data-asset-pattern="-linux-amd64\.deb$" data-fallback
+                   href="https://github.com/hamelatoire-plugins/open-utility/releases/latest">
+                  <strong>Debian and Ubuntu package</strong><span>Installs the VST3 and CLAP plugins system-wide (.deb)</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="-linux-x86_64\.rpm$" data-fallback
+                   href="https://github.com/hamelatoire-plugins/open-utility/releases/latest">
+                  <strong>Fedora package</strong><span>Installs the VST3 and CLAP plugins system-wide (.rpm)</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="-linux-x86_64\.pkg\.tar\.zst$" data-fallback
+                   href="https://github.com/hamelatoire-plugins/open-utility/releases/latest">
+                  <strong>Arch package</strong><span>Installs the VST3 and CLAP plugins system-wide (.pkg.tar.zst)</span></a>
+              </li>
+              <li>
                 <a data-asset="open-utility-plugins-linux.zip"
                    href="https://github.com/hamelatoire-plugins/open-utility/releases/latest/download/open-utility-plugins-linux.zip">
                   <strong>VST3 and CLAP</strong><span>open-utility-plugins-linux.zip</span></a>
@@ -185,6 +200,13 @@
               <tr><td>Linux</td><td><code>~/.vst3</code></td><td><code>~/.clap</code></td></tr>
             </tbody>
           </table>
+          <p>On Linux, the packages install the plugins system-wide, which needs root:
+            <code>sudo apt install ./&lt;file&gt;</code> for the <code>.deb</code>,
+            <code>sudo dnf install ./&lt;file&gt;</code> for the <code>.rpm</code>, or
+            <code>sudo pacman -U ./&lt;file&gt;</code> for the Arch package. They go to
+            <code>/usr/lib/vst3</code> and <code>/usr/lib/clap</code>. Without root, copy the
+            bundles from the zip into <code>~/.vst3</code> and <code>~/.clap</code> instead. Don't
+            do both, or your host may list the plugin twice.</p>
           <p>The macOS zips aren't signed, so macOS blocks them at first. After copying them,
             clear the quarantine flag with <code>xattr -dr com.apple.quarantine</code> on each
             bundle.</p>
